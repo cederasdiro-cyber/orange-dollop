@@ -1,665 +1,846 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>Реестр закупок QPartners.kz</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Парсер закупок QPartners</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        .stats-card { 
-            background: linear-gradient(45deg, #667eea, #764ba2); 
-            color: white; 
-            transition: transform 0.3s ease;
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #e74c3c;
         }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+        }
+        
+        .stats-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+        }
+        
         .stats-card:hover {
             transform: translateY(-5px);
         }
-        .document-item { 
-            border: 1px solid #dee2e6; 
-            border-radius: 8px; 
-            padding: 12px; 
-            margin-bottom: 10px; 
-            background: #f8f9fa; 
-            transition: all 0.3s ease; 
+        
+        .stats-icon {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
         }
-        .document-item:hover { 
-            background: #e9ecef; 
-            border-color: #007bff;
-            box-shadow: 0 2px 8px rgba(0,123,255,0.2);
+        
+        .procurement-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+            border-left: 4px solid var(--secondary);
+            transition: all 0.3s;
         }
-        .category-badge { 
-            cursor: pointer; 
-            margin: 3px; 
-            transition: all 0.3s ease;
+        
+        .procurement-card:hover {
+            box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+            transform: translateX(5px);
         }
-        .category-badge:hover {
+        
+        .procurement-number {
+            font-weight: 700;
+            color: var(--primary);
+            font-size: 1.1rem;
+        }
+        
+        .document-badge {
+            font-size: 0.8rem;
+            padding: 5px 10px;
+            border-radius: 20px;
+        }
+        
+        .action-btn {
+            border-radius: 20px;
+            padding: 8px 20px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        .action-btn:hover {
             transform: scale(1.05);
         }
-        .category-badge.active { 
-            background: #0d6efd !important; 
-            color: white !important; 
+        
+        .search-box {
+            position: relative;
         }
-        .table-hover tbody tr:hover { 
-            background-color: rgba(0, 123, 255, 0.08); 
+        
+        .search-box i {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6c757d;
         }
-        .amount-cell { 
-            font-family: 'Courier New', monospace; 
-            font-weight: bold; 
-            white-space: nowrap; 
+        
+        .search-box input {
+            padding-left: 40px;
         }
-        .number-cell { 
-            font-family: 'Courier New', monospace; 
-            font-weight: bold; 
+        
+        .filter-btn {
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 8px 15px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+            transition: all 0.3s;
         }
-        .file-icon-pdf { color: #dc3545; }
-        .file-icon-word { color: #2b579a; }
-        .file-icon-excel { color: #217346; }
-        .file-icon-archive { color: #fd7e14; }
-        .file-icon-image { color: #20c997; }
-        .file-icon-default { color: #6c757d; }
-        .procurement-title {
-            font-size: 0.95rem;
-            line-height: 1.3;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
+        
+        .filter-btn:hover, .filter-btn.active {
+            background: var(--secondary);
+            color: white;
+            border-color: var(--secondary);
         }
-        .action-buttons {
-            min-width: 140px;
+        
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            flex-direction: column;
+            color: white;
         }
-        .loading-spinner {
+        
+        .spinner-border {
             width: 3rem;
             height: 3rem;
         }
-        .search-highlight {
-            background-color: #fff3cd;
-            padding: 2px 4px;
+        
+        .document-item {
+            padding: 10px 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .file-icon {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            margin-right: 15px;
+        }
+        
+        .pdf-icon {
+            background: #ffebee;
+            color: #f44336;
+        }
+        
+        .word-icon {
+            background: #e8f0fe;
+            color: #4285f4;
+        }
+        
+        .excel-icon {
+            background: #e8f5e9;
+            color: #0f9d58;
+        }
+        
+        .archive-icon {
+            background: #fff3e0;
+            color: #ff9800;
+        }
+        
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-completed {
+            background: #e2e3e5;
+            color: #383d41;
+        }
+        
+        .status-draft {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .status-cancelled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .table th {
+            font-weight: 600;
+            background: #f8f9fa;
+        }
+        
+        .btn-download {
+            background: linear-gradient(45deg, #27ae60, #2ecc71);
+            border: none;
+            color: white;
+        }
+        
+        .btn-refresh {
+            background: linear-gradient(45deg, #3498db, #2980b9);
+            border: none;
+            color: white;
+        }
+        
+        .btn-export {
+            background: linear-gradient(45deg, #9b59b6, #8e44ad);
+            border: none;
+            color: white;
+        }
+        
+        .card-header {
+            background: linear-gradient(45deg, var(--primary), #34495e);
+            color: white;
+            font-weight: 600;
+        }
+        
+        .progress {
+            height: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            min-width: 300px;
+        }
+        
+        .modal-header {
+            background: linear-gradient(45deg, var(--primary), #34495e);
+            color: white;
+        }
+
+        .procurement-details {
+            padding: 10px 0;
+        }
+
+        .procurement-details strong {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .procurement-details p {
+            margin-bottom: 5px;
+            padding: 8px;
+            background: #f8f9fa;
+            border-left: 3px solid var(--secondary);
             border-radius: 3px;
         }
-        .auto-refresh-badge {
-            cursor: pointer;
-            animation: pulse 2s infinite;
+
+        .procurement-details .row {
+            border-bottom: 1px solid #e9ecef;
+            padding-bottom: 15px;
         }
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.6; }
-            100% { opacity: 1; }
+
+        .procurement-details .badge {
+            font-size: 0.9rem;
+            padding: 6px 12px;
+        }
+
+        .procurement-details a.btn {
+            border-radius: 20px;
+            padding: 10px 20px;
+            font-weight: 500;
+        }
+
+        /* Мобильная оптимизация */
+        @media (max-width: 576px) {
+            body { padding-bottom: 60px; }
+            .navbar-brand { font-size: 1.1rem; }
+            .stats-card { padding: 12px; border-radius: 12px; }
+            .stats-icon { font-size: 1.6rem; margin-bottom: 8px; }
+            .stats-card h3 { font-size: 1.25rem; }
+            .action-btn { width: 100%; display: block; margin-bottom: 8px; }
+            .search-box input { padding-left: 40px; }
+            .filter-btn { padding: 6px 10px; font-size: 0.9rem; }
+            .procurement-card { padding: 12px; border-left-width: 3px; }
+            .document-item { flex-direction: column; align-items: flex-start; }
+            .document-item .file-icon { margin-bottom: 8px; }
+            .table-responsive { overflow-x: auto; }
+            .card { margin-bottom: 12px; }
+            .modal-fullscreen-sm-down { padding: 0; }
+            .modal-header { padding: 12px 16px; }
+            .modal-body { padding: 12px; }
+            .procurement-details .row { padding-bottom: 10px; }
         }
     </style>
 </head>
 <body>
-    <div class="container-fluid py-4">
-        <!-- Заголовок -->
-        <div class="row mb-4">
-            <div class="col-12 text-center">
-                <h1 class="display-5 fw-bold">
-                    <i class="fas fa-file-contract me-2"></i>Реестр закупок QPartners.kz
-                </h1>
-                <p class="lead text-muted">Актуальные данные с расширенной системой фильтрации и скачиванием документов</p>
+    <!-- Навигация -->
+    <nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(45deg, var(--primary), #34495e);">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-file-contract me-2"></i>Парсер закупок QPartners
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="mainNav">
+                <div class="ms-auto d-flex align-items-center">
+                    <span class="text-light me-3 d-none d-md-block">Последнее обновление: <span id="last-update">-</span></span>
+                    <button class="btn btn-outline-light btn-sm" onclick="testAuth()">
+                        <i class="fas fa-wifi"></i> Проверить соединение
+                    </button>
+                </div>
             </div>
         </div>
+    </nav>
 
+    <!-- Основной контент -->
+    <div class="container py-4">
         <!-- Статистика -->
         <div class="row mb-4">
-            <div class="col-md-3 mb-3">
-                <div class="card stats-card h-100">
-                    <div class="card-body text-center">
-                        <i class="fas fa-list-alt fa-2x mb-3"></i>
-                        <h2 id="total-procurements" class="display-6">0</h2>
-                        <p class="mb-0">Всего закупок</p>
+            <div class="col-md-3">
+                <div class="stats-card text-center">
+                    <div class="stats-icon text-primary">
+                        <i class="fas fa-list-alt"></i>
                     </div>
+                    <h3 id="total-count">0</h3>
+                    <p class="text-muted mb-0">Всего закупок</p>
                 </div>
             </div>
-            <div class="col-md-3 mb-3">
-                <div class="card bg-info text-white h-100">
-                    <div class="card-body text-center">
-                        <i class="fas fa-filter fa-2x mb-3"></i>
-                        <h2 id="filtered-procurements" class="display-6">0</h2>
-                        <p class="mb-0">Отфильтровано</p>
+            <div class="col-md-3">
+                <div class="stats-card text-center">
+                    <div class="stats-icon text-success">
+                        <i class="fas fa-file-pdf"></i>
                     </div>
+                    <h3 id="documents-count">0</h3>
+                    <p class="text-muted mb-0">Всего документов</p>
                 </div>
             </div>
-            <div class="col-md-3 mb-3">
-                <div class="card bg-success text-white h-100">
-                    <div class="card-body text-center">
-                        <i class="fas fa-file-pdf fa-2x mb-3"></i>
-                        <h2 id="total-documents" class="display-6">0</h2>
-                        <p class="mb-0">Всего документов</p>
+            <div class="col-md-3">
+                <div class="stats-card text-center">
+                    <div class="stats-icon text-warning">
+                        <i class="fas fa-filter"></i>
                     </div>
+                    <h3 id="filtered-count">0</h3>
+                    <p class="text-muted mb-0">Отфильтровано</p>
                 </div>
             </div>
-            <div class="col-md-3 mb-3">
-                <div class="card bg-warning text-white h-100">
-                    <div class="card-body text-center">
-                        <i class="fas fa-folder fa-2x mb-3"></i>
-                        <h2 id="filtered-documents" class="display-6">0</h2>
-                        <p class="mb-0">Документов в отфильтрованных</p>
+            <div class="col-md-3">
+                <div class="stats-card text-center">
+                    <div class="stats-icon text-info">
+                        <i class="fas fa-database"></i>
                     </div>
+                    <h3 id="cache-size">-</h3>
+                    <p class="text-muted mb-0">Размер кэша</p>
                 </div>
             </div>
         </div>
 
         <!-- Панель управления -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center flex-wrap">
-                            <div>
-                                <h5 class="mb-0">
-                                    <i class="fas fa-cogs me-2 text-primary"></i>Управление данными
-                                </h5>
-                                <small class="text-muted">Последнее обновление: <span id="last-update">не обновлялось</span></small>
-                            </div>
-                            <div class="mt-2 mt-md-0">
-                                <button class="btn btn-primary me-2 mb-2" onclick="refreshData()" id="refreshBtn">
-                                    <i class="fas fa-sync me-1"></i>Обновить реестр
-                                </button>
-                                <button class="btn btn-success mb-2" onclick="downloadAll()" id="downloadBtn">
-                                    <i class="fas fa-download me-1"></i>Скачать Excel
-                                </button>
-                                <span class="badge bg-secondary auto-refresh-badge ms-2" onclick="toggleAutoRefresh()" id="autoRefreshBadge">
-                                    <i class="fas fa-clock me-1"></i>Автообновление: ВКЛ
-                                </span>
-                            </div>
-                        </div>
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="fas fa-cogs me-2"></i>Управление парсингом
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button class="btn btn-refresh action-btn" onclick="refreshData()">
+                        <i class="fas fa-sync-alt me-2"></i>Обновить данные
+                    </button>
+                    <button class="btn btn-success action-btn" onclick="loadFromCache()">
+                        <i class="fas fa-download me-2"></i>Загрузить из кэша
+                    </button>
+                    <button class="btn btn-download action-btn" onclick="downloadAll()">
+                        <i class="fas fa-file-excel me-2"></i>Экспорт в Excel
+                    </button>
+                    <button class="btn btn-export action-btn" onclick="clearFilters()">
+                        <i class="fas fa-times me-2"></i>Сбросить фильтры
+                    </button>
+                </div>
+                
+                <!-- Прогресс бар -->
+                <div id="progress-container" class="mt-3" style="display: none;">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span id="progress-text">Парсинг данных...</span>
+                        <span id="progress-percent">0%</span>
+                    </div>
+                    <div class="progress">
+                        <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" 
+                             role="progressbar" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
         </div>
-
-        <!-- Сообщения -->
-        <div id="message-container"></div>
 
         <!-- Фильтры -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-light border-0">
-                        <h5 class="mb-0">
-                            <i class="fas fa-filter me-2 text-primary"></i>Фильтры закупок
-                        </h5>
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="fas fa-filter me-2"></i>Фильтры и поиск
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-8">
+                        <div class="search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" class="form-control" id="search-input" placeholder="Поиск по номеру или названию...">
+                        </div>
                     </div>
-                    <div class="card-body">
-                        <!-- Категории -->
-                        <div class="row mb-4">
-                            <div class="col-12">
-                                <label class="form-label fw-bold">Категории:</label>
-                                <div id="categories-container" class="d-flex flex-wrap">
-                                    <span class="badge bg-primary category-badge active" data-category="">Все категории</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Технологические и сырьевые материалы">Технологические и сырьевые материалы</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Вспомогательные и строительные материалы">Вспомогательные и строительные материалы</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Запасные части к автотранспорту">Запасные части к автотранспорту</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Технологическое оборудование и запасные части">Технологическое оборудование и запасные части</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Электротехническое оборудование и запасные части">Электротехническое оборудование и запасные части</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Общепромышленное оборудование и запасные части">Общепромышленное оборудование и запасные части</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Работы и услуги">Работы и услуги</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Прочее">Прочее</span>
-                                    <span class="badge bg-light text-dark category-badge" data-category="Аварийные, срочные закупки">Аварийные, срочные закупки</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Поиск и фильтры -->
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <label class="form-label fw-bold">Номер закупки</label>
-                                <input type="text" class="form-control" id="search-number" placeholder="Введите номер...">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label fw-bold">Наименование</label>
-                                <input type="text" class="form-control" id="search-title" placeholder="Введите название...">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label fw-bold">Сумма, тенге</label>
-                                <input type="text" class="form-control" id="search-amount" placeholder="Введите сумму...">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-bold">Способ</label>
-                                <select class="form-select" id="filter-method">
-                                    <option value="">Все способы</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-bold">Дата начала</label>
-                                <input type="date" class="form-control" id="filter-start-date">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-bold">Дата окончания</label>
-                                <input type="date" class="form-control" id="filter-end-date">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-bold">Статус</label>
-                                <select class="form-select" id="filter-status">
-                                    <option value="">Все статусы</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- Кнопки фильтров -->
-                        <div class="row mt-4">
-                            <div class="col-12">
-                                <button class="btn btn-primary me-2" onclick="applyFilters()">
-                                    <i class="fas fa-search me-1"></i>Применить фильтры
-                                </button>
-                                <button class="btn btn-outline-secondary me-2" onclick="clearFilters()">
-                                    <i class="fas fa-times me-1"></i>Сбросить фильтры
-                                </button>
-                                <button class="btn btn-outline-info" onclick="saveFilters()">
-                                    <i class="fas fa-save me-1"></i>Сохранить фильтры
-                                </button>
-                                <span class="ms-3 text-muted" id="filter-info">Показаны все закупки</span>
-                            </div>
-                        </div>
+                    <div class="col-md-4">
+                        <select class="form-control" id="status-filter">
+                            <option value="">Все статусы</option>
+                            <option value="Активна">Активные</option>
+                            <option value="Завершена">Завершенные</option>
+                            <option value="Отменена">Отмененные</option>
+                            <option value="Черновик">Черновики</option>
+                        </select>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- Загрузка -->
-        <div id="loading" class="text-center py-5" style="display: none;">
-            <div class="spinner-border text-primary loading-spinner"></div>
-            <p class="mt-3 fs-5">Загрузка реестра закупок...</p>
-            <div class="progress mt-3" style="height: 8px; width: 300px; margin: 0 auto;">
-                <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 100%"></div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Категории:</label>
+                    <div class="d-flex flex-wrap">
+                        <button class="filter-btn active" data-category="">Все</button>
+                        <button class="filter-btn" data-category="Технологические и сырьевые материалы">Сырье</button>
+                        <button class="filter-btn" data-category="Вспомогательные и строительные материалы">Строительные</button>
+                        <button class="filter-btn" data-category="Запасные части к автотранспорту">Запчасти</button>
+                        <button class="filter-btn" data-category="Работы и услуги">Услуги</button>
+                        <button class="filter-btn" data-category="Прочее">Прочее</button>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <label class="form-label">Дата начала</label>
+                        <input type="date" class="form-control" id="start-date">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Дата окончания</label>
+                        <input type="date" class="form-control" id="end-date">
+                    </div>
+                </div>
             </div>
         </div>
 
         <!-- Таблица закупок -->
-        <div class="row">
-            <div class="col-12">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-light border-0 d-flex justify-content-between align-items-center flex-wrap">
-                        <h5 class="mb-0">
-                            <i class="fas fa-list me-2 text-primary"></i>Список закупок
-                        </h5>
-                        <div class="text-muted small" id="table-info">
-                            <span id="table-count">Загрузка...</span>
-                            <span class="ms-2" id="table-documents"></span>
-                        </div>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover table-striped mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th width="12%">Номер закупки</th>
-                                        <th width="30%">Наименование</th>
-                                        <th width="10%">Сумма, тенге</th>
-                                        <th width="10%">Способ</th>
-                                        <th width="10%">Дата начала</th>
-                                        <th width="10%">Дата окончания</th>
-                                        <th width="8%">Статус</th>
-                                        <th width="10%" class="text-center">Действия</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="procurements-table-body">
-                                    <tr>
-                                        <td colspan="8" class="text-center py-5 text-muted">
-                                            <i class="fas fa-search fa-3x mb-3 opacity-50"></i>
-                                            <p class="fs-5">Загрузка данных...</p>
-                                            <small>Пожалуйста, подождите</small>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-list me-2"></i>Список закупок
+                    <span class="badge bg-primary ms-2" id="table-count">0</span>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-outline-primary" onclick="showAll()">Все</button>
+                    <button class="btn btn-sm btn-outline-success" onclick="showWithDocs()">С документами</button>
                 </div>
             </div>
-        </div>
-
-        <!-- Пагинация -->
-        <div class="row mt-4">
-            <div class="col-12">
-                <nav aria-label="Page navigation">
-                    <ul class="pagination justify-content-center" id="pagination">
-                        <!-- Пагинация будет генерироваться динамически -->
-                    </ul>
-                </nav>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th width="12%">Номер</th>
+                                <th width="35%">Наименование</th>
+                                <th width="12%">Сумма</th>
+                                <th width="10%">Метод</th>
+                                <th width="10%">Статус</th>
+                                <th width="10%">Дата</th>
+                                <th width="11%">Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="procurements-table">
+                            <tr>
+                                <td colspan="7" class="text-center py-5">
+                                    <div class="spinner-border text-primary"></div>
+                                    <p class="mt-3">Загрузка данных...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        Показано <span id="showing-count">0</span> из <span id="total-showing">0</span> закупок
+                    </div>
+                    <nav>
+                        <ul class="pagination pagination-sm mb-0" id="pagination">
+                            <!-- Пагинация будет здесь -->
+                        </ul>
+                    </nav>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Модальное окно документов -->
-    <div class="modal fade" id="documentsModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-xl">
+    <div class="modal fade" id="documentsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-fullscreen-sm-down">
             <div class="modal-content">
-                <div class="modal-header bg-light">
-                    <h5 class="modal-title">
+                <div class="modal-header">
+                            <h5 class="modal-title">
                         <i class="fas fa-folder-open me-2"></i>Документы закупки
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body" id="documentsModalBody">
-                    <!-- Контент будет загружен динамически -->
+                <div class="modal-body" id="documentsContent">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary"></div>
+                        <p class="mt-3">Загрузка документов...</p>
+                    </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        <i class="fas fa-times me-1"></i>Закрыть
-                    </button>
-                    <button type="button" class="btn btn-primary" id="downloadAllDocumentsBtn">
-                        <i class="fas fa-download me-1"></i>Скачать все документы (ZIP)
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+                    <button type="button" class="btn btn-primary" id="downloadAllBtn">
+                        <i class="fas fa-download me-1"></i>Скачать все
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Модальное окно полной информации о закупке -->
+    <div class="modal fade" id="procurementInfoModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-fullscreen-sm-down">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-info-circle me-2"></i>Полная информация о закупке
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="procurementInfoContent">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary"></div>
+                        <p class="mt-3">Загрузка информации...</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Загрузка -->
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="spinner-border"></div>
+        <h4 class="mt-3" id="loadingText">Загрузка...</h4>
+        <div class="progress mt-3" style="width: 300px;">
+            <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 100%"></div>
+        </div>
+    </div>
+
+    <!-- Toasts для сообщений -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Глобальные переменные
-        let originalData = [];
-        let currentFilters = { 
-            category: '', 
-            number: '', 
-            title: '', 
-            amount: '', 
-            method: '', 
-            startDate: '', 
-            endDate: '', 
-            status: '' 
-        };
+        let allProcurements = [];
+        let filteredProcurements = [];
         let currentProcurementId = null;
         let currentPage = 1;
         let itemsPerPage = 20;
-        let autoRefreshEnabled = true;
-        let autoRefreshInterval;
 
-        // Инициализация при загрузке страницы
-        document.addEventListener('DOMContentLoaded', function() { 
-            loadSavedFilters();
-            loadProcurements(); 
+        // Инициализация
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
             setupEventListeners();
-            startAutoRefresh();
+            
+            // Обработчик для внешних ссылок на закупки
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('a[data-procurement-link]')) {
+                    const link = e.target.closest('a[data-procurement-link]').href;
+                    if (link) {
+                        window.open(link, '_blank', 'noopener,noreferrer');
+                        e.preventDefault();
+                    }
+                }
+            }, true);
         });
 
         // Настройка обработчиков событий
         function setupEventListeners() {
-            // Категории
-            document.querySelectorAll('.category-badge').forEach(badge => {
-                badge.addEventListener('click', function() {
-                    document.querySelectorAll('.category-badge').forEach(b => b.classList.remove('active'));
-                    this.classList.add('active');
-                    currentFilters.category = this.dataset.category;
-                    applyFilters();
-                });
+            // Поиск
+            document.getElementById('search-input').addEventListener('input', function() {
+                filterProcurements();
             });
 
-            // Поисковые поля
-            ['search-number', 'search-title', 'search-amount'].forEach(id => {
-                const element = document.getElementById(id);
-                element.addEventListener('input', debounce(function() {
-                    currentFilters[this.id.replace('search-', '')] = this.value;
-                    applyFilters();
-                }, 300));
-            });
-
-            // Выпадающие списки
-            ['filter-method', 'filter-status'].forEach(id => {
-                document.getElementById(id).addEventListener('change', function() {
-                    currentFilters[this.id.replace('filter-', '')] = this.value;
-                    applyFilters();
-                });
+            // Фильтр статуса
+            document.getElementById('status-filter').addEventListener('change', function() {
+                filterProcurements();
             });
 
             // Даты
-            ['filter-start-date', 'filter-end-date'].forEach(id => {
+            ['start-date', 'end-date'].forEach(id => {
                 document.getElementById(id).addEventListener('change', function() {
-                    currentFilters[this.id.replace('filter-', '')] = this.value;
-                    applyFilters();
+                    filterProcurements();
                 });
             });
 
-            // Горячие клавиши
-            document.addEventListener('keydown', function(e) {
-                if (e.ctrlKey && e.key === 'r') {
-                    e.preventDefault();
-                    refreshData();
-                }
+            // Категории
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    filterProcurements();
+                });
             });
         }
 
         // Загрузка данных
-        function loadProcurements() {
-            showLoading(true);
+        function loadData() {
+            showLoading('Загрузка данных...');
+            
             fetch('/api/procurements')
                 .then(response => {
-                    if (!response.ok) throw new Error('Ошибка сети: ' + response.status);
+                    if (!response.ok) {
+                        throw new Error('Ошибка сети: ' + response.status);
+                    }
                     return response.json();
                 })
                 .then(data => {
-                    showLoading(false);
+                    hideLoading();
+                    
                     if (data.success) {
-                        originalData = data.procurements;
-                        updateLastUpdateTime();
-                        populateFilterOptions();
-                        applyFilters();
-                        showMessage(`✅ Данные успешно загружены: ${data.count} закупок`, 'success');
+                        allProcurements = data.procurements;
+                        filteredProcurements = [...allProcurements];
+                        
+                        updateStats();
+                        displayProcurementsTable();
+                        updateLastUpdate();
+                        showToast('✅ Данные успешно загружены', 'success');
                     } else {
-                        showError('❌ Ошибка загрузки данных: ' + (data.error || 'неизвестная ошибка'));
+                        showToast('❌ Ошибка: ' + data.error, 'danger');
                     }
                 })
                 .catch(error => {
-                    showLoading(false);
-                    showError('❌ Ошибка сети: ' + error.message);
-                    console.error('Ошибка загрузки:', error);
+                    hideLoading();
+                    showToast('❌ Ошибка сети: ' + error.message, 'danger');
+                    console.error('Ошибка:', error);
                 });
         }
 
-        // Обновление времени последнего обновления
-        function updateLastUpdateTime() {
-            const now = new Date();
-            document.getElementById('last-update').textContent = 
-                now.toLocaleTimeString('ru-RU') + ' ' + 
-                now.toLocaleDateString('ru-RU');
+        // Обновление данных
+        function refreshData() {
+            showLoading('Парсинг данных с сайта...');
+            document.getElementById('progress-container').style.display = 'block';
+            console.log('🟢 refreshData() вызвана');
+            
+            fetch('/refresh')
+                .then(response => {
+                    console.log('Ответ получен, статус:', response.status);
+                    if (!response.ok) {
+                        throw new Error('Ошибка сервера: ' + response.status);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('📊 JSON данные получены:', data.count, 'записей');
+                    hideLoading();
+                    document.getElementById('progress-container').style.display = 'none';
+                    
+                    if (data.success) {
+                        console.log('✅ success=true, обновляю DOM...');
+                        allProcurements = data.procurements;
+                        console.log('allProcurements обновлен:', allProcurements.length, 'элементов');
+                        filteredProcurements = [...allProcurements];
+                        
+                        updateStats();
+                        console.log('✅ updateStats() выполнена');
+                        displayProcurementsTable();
+                        console.log('✅ displayProcurementsTable() выполнена');
+                        updateLastUpdate();
+                        showToast('✅ ' + data.message, 'success');
+                        console.log('✅ REFRESH ЗАВЕРШЕН');
+                    } else {
+                        console.log('❌ success=false');
+                        showToast('❌ ' + data.error, 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('❌ Ошибка fetch:', error);
+                    hideLoading();
+                    document.getElementById('progress-container').style.display = 'none';
+                    showToast('❌ Ошибка: ' + error.message, 'danger');
+                });
         }
 
-        // Заполнение фильтров
-        function populateFilterOptions() {
-            // Методы
-            const methods = [...new Set(originalData.map(p => p.method).filter(Boolean))];
-            const methodSelect = document.getElementById('filter-method');
-            methodSelect.innerHTML = '<option value="">Все способы</option>';
-            methods.sort().forEach(method => {
-                const option = document.createElement('option');
-                option.value = method;
-                option.textContent = method;
-                methodSelect.appendChild(option);
-            });
-
-            // Статусы
-            const statuses = [...new Set(originalData.map(p => p.status).filter(Boolean))];
-            const statusSelect = document.getElementById('filter-status');
-            statusSelect.innerHTML = '<option value="">Все статусы</option>';
-            statuses.sort().forEach(status => {
-                const option = document.createElement('option');
-                option.value = status;
-                option.textContent = status;
-                statusSelect.appendChild(option);
-            });
+        // Загрузка из кэша
+        function loadFromCache() {
+            showToast('🔄 Загружаем из кэша...', 'info');
+            loadData();
         }
 
-        // Применение фильтров
-        function applyFilters() {
-            if (originalData.length === 0) return;
+        // Фильтрация
+        function filterProcurements() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            const statusFilter = document.getElementById('status-filter').value;
+            const startDate = document.getElementById('start-date').value;
+            const endDate = document.getElementById('end-date').value;
+            const activeCategoryBtn = document.querySelector('.filter-btn.active');
+            const category = activeCategoryBtn ? activeCategoryBtn.dataset.category : '';
 
-            let filteredData = originalData.filter(procurement => {
-                // Фильтр по категории
-                if (currentFilters.category && procurement.category !== currentFilters.category) 
-                    return false;
-                
-                // Фильтр по номеру
-                if (currentFilters.number) {
-                    const searchNumber = currentFilters.number.toLowerCase().trim();
-                    const procurementNumber = (procurement.number || '').toLowerCase();
-                    if (!procurementNumber.includes(searchNumber)) return false;
+            filteredProcurements = allProcurements.filter(procurement => {
+                // Поиск по тексту
+                if (searchTerm) {
+                    const searchInNumber = (procurement.number || '').toLowerCase().includes(searchTerm);
+                    const searchInTitle = (procurement.title || '').toLowerCase().includes(searchTerm);
+                    if (!searchInNumber && !searchInTitle) return false;
                 }
-                
-                // Фильтр по названию
-                if (currentFilters.title) {
-                    const searchTitle = currentFilters.title.toLowerCase().trim();
-                    const procurementTitle = (procurement.title || '').toLowerCase();
-                    if (!procurementTitle.includes(searchTitle)) return false;
-                }
-                
-                // Фильтр по сумме
-                if (currentFilters.amount) {
-                    const searchAmount = parseFloat(currentFilters.amount.replace(/\s/g, '')) || 0;
-                    const procurementAmount = procurement.raw_amount || 0;
-                    if (searchAmount > 0 && procurementAmount !== searchAmount) return false;
-                }
-                
-                // Фильтр по методу
-                if (currentFilters.method && procurement.method !== currentFilters.method) 
-                    return false;
-                
+
                 // Фильтр по статусу
-                if (currentFilters.status && procurement.status !== currentFilters.status) 
-                    return false;
-                
+                if (statusFilter && procurement.status !== statusFilter) return false;
+
+                // Фильтр по категории
+                if (category && procurement.category !== category) return false;
+
                 // Фильтр по дате начала
-                if (currentFilters.startDate && procurement.start_date) {
-                    if (procurement.start_date < currentFilters.startDate) return false;
-                }
-                
+                if (startDate && procurement.start_date < startDate) return false;
+
                 // Фильтр по дате окончания
-                if (currentFilters.endDate && procurement.end_date) {
-                    if (procurement.end_date > currentFilters.endDate) return false;
-                }
-                
+                if (endDate && procurement.end_date > endDate) return false;
+
                 return true;
             });
 
-            displayProcurementsTable(filteredData);
-            updateStats(filteredData);
-            updateFilterInfo(filteredData);
-            updatePagination(filteredData);
+            currentPage = 1;
+            displayProcurementsTable();
+            updateStats();
         }
 
-        // Очистка фильтров
+        // Показать все
+        function showAll() {
+            filteredProcurements = [...allProcurements];
+            document.getElementById('search-input').value = '';
+            document.getElementById('status-filter').value = '';
+            document.getElementById('start-date').value = '';
+            document.getElementById('end-date').value = '';
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector('.filter-btn[data-category=""]').classList.add('active');
+            
+            currentPage = 1;
+            displayProcurementsTable();
+            updateStats();
+        }
+
+        // Показать с документами
+        function showWithDocs() {
+            filteredProcurements = allProcurements.filter(p => 
+                p.documents && p.documents.length > 0
+            );
+            currentPage = 1;
+            displayProcurementsTable();
+            updateStats();
+            showToast(`Показаны закупки с документами: ${filteredProcurements.length} шт.`, 'info');
+        }
+
+        // Очистить фильтры
         function clearFilters() {
-            document.querySelectorAll('.category-badge').forEach(b => b.classList.remove('active'));
-            document.querySelector('.category-badge[data-category=""]').classList.add('active');
-
-            document.getElementById('search-number').value = '';
-            document.getElementById('search-title').value = '';
-            document.getElementById('search-amount').value = '';
-            document.getElementById('filter-method').value = '';
-            document.getElementById('filter-status').value = '';
-            document.getElementById('filter-start-date').value = '';
-            document.getElementById('filter-end-date').value = '';
-
-            currentFilters = { category: '', number: '', title: '', amount: '', method: '', startDate: '', endDate: '', status: '' };
-            applyFilters();
-        }
-
-        // Сохранение фильтров
-        function saveFilters() {
-            localStorage.setItem('procurementFilters', JSON.stringify(currentFilters));
-            showMessage('✅ Фильтры успешно сохранены', 'success');
-        }
-
-        // Загрузка сохраненных фильтров
-        function loadSavedFilters() {
-            try {
-                const saved = localStorage.getItem('procurementFilters');
-                if (saved) {
-                    currentFilters = JSON.parse(saved);
-                    
-                    // Восстанавливаем значения полей
-                    document.getElementById('search-number').value = currentFilters.number || '';
-                    document.getElementById('search-title').value = currentFilters.title || '';
-                    document.getElementById('search-amount').value = currentFilters.amount || '';
-                    document.getElementById('filter-method').value = currentFilters.method || '';
-                    document.getElementById('filter-status').value = currentFilters.status || '';
-                    document.getElementById('filter-start-date').value = currentFilters.startDate || '';
-                    document.getElementById('filter-end-date').value = currentFilters.endDate || '';
-                    
-                    // Восстанавливаем активную категорию
-                    document.querySelectorAll('.category-badge').forEach(b => b.classList.remove('active'));
-                    const activeCategory = document.querySelector(`.category-badge[data-category="${currentFilters.category}"]`) || 
-                                         document.querySelector('.category-badge[data-category=""]');
-                    if (activeCategory) activeCategory.classList.add('active');
-                }
-            } catch (e) {
-                console.warn('Не удалось загрузить сохраненные фильтры:', e);
-            }
+            showAll();
+            showToast('✅ Фильтры очищены', 'success');
         }
 
         // Отображение таблицы
-        function displayProcurementsTable(procurements) {
-            const tbody = document.getElementById('procurements-table-body');
+        function displayProcurementsTable() {
+            const tbody = document.getElementById('procurements-table');
             
-            if (procurements.length === 0) {
+            if (filteredProcurements.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="8" class="text-center py-5 text-muted">
-                            <i class="fas fa-inbox fa-3x mb-3 opacity-50"></i>
-                            <p class="fs-5">Закупки не найдены</p>
-                            <small>Попробуйте изменить параметры фильтрации или очистить фильтры</small>
-                            <div class="mt-3">
-                                <button class="btn btn-outline-primary" onclick="clearFilters()">
-                                    <i class="fas fa-times me-1"></i>Очистить фильтры
-                                </button>
-                            </div>
+                        <td colspan="7" class="text-center py-5">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <h5>Закупки не найдены</h5>
+                            <p class="text-muted">Попробуйте изменить параметры поиска</p>
+                            <button class="btn btn-primary" onclick="showAll()">
+                                <i class="fas fa-times me-1"></i>Сбросить фильтры
+                            </button>
                         </td>
                     </tr>
                 `;
+                updatePagination();
                 return;
             }
 
             // Пагинация
             const startIndex = (currentPage - 1) * itemsPerPage;
             const endIndex = startIndex + itemsPerPage;
-            const paginatedData = procurements.slice(startIndex, endIndex);
+            const currentItems = filteredProcurements.slice(startIndex, endIndex);
 
-            tbody.innerHTML = paginatedData.map(procurement => {
-                const documentCount = procurement.documents ? procurement.documents.length : 0;
-                const documentBadge = documentCount > 0 ? 
-                    `<span class="badge bg-success">${documentCount}</span>` : 
-                    `<span class="badge bg-secondary">0</span>`;
+            tbody.innerHTML = currentItems.map(procurement => {
+                const docCount = procurement.documents ? procurement.documents.length : 0;
+                const docBadge = docCount > 0 ? 
+                    `<span class="badge bg-success document-badge">${docCount}</span>` : 
+                    `<span class="badge bg-secondary document-badge">0</span>`;
+
+                const statusClass = getStatusClass(procurement.status);
+                const statusText = procurement.status || 'Неизвестно';
 
                 return `
                     <tr>
-                        <td class="number-cell">
-                            <strong>${procurement.number || 'Не указан'}</strong>
-                        </td>
+                        <td class="procurement-number">${procurement.number || 'Без номера'}</td>
                         <td>
                             <div class="d-flex align-items-start">
-                                <a href="${procurement.link}" target="_blank" class="text-decoration-none me-2 mt-1" title="Открыть на сайте">
-                                    <i class="fas fa-external-link-alt small text-primary"></i>
-                                </a>
                                 <div class="flex-grow-1">
-                                    <div class="procurement-title fw-bold">${procurement.title || 'Без названия'}</div>
-                                    ${procurement.organizer ? `<small class="text-muted d-block">${procurement.organizer}</small>` : ''}
-                                    ${procurement.category ? `<small class="badge bg-light text-dark mt-1">${procurement.category}</small>` : ''}
+                                    <div class="fw-semibold">${procurement.title || 'Без названия'}</div>
+                                    <small class="text-muted">${procurement.organizer || ''}</small>
                                 </div>
+                                <a href="${procurement.link}" data-procurement-link="true" target="_blank" rel="noopener noreferrer" class="ms-2" title="Открыть на сайте" style="text-decoration: none;">
+                                    <i class="fas fa-external-link-alt text-primary"></i>
+                                </a>
                             </div>
                         </td>
-                        <td class="amount-cell">${procurement.amount || 'Не указана'}</td>
+                        <td>${procurement.amount || 'Не указана'}</td>
                         <td>${procurement.method || 'Не указан'}</td>
-                        <td>${procurement.start_date || 'Не указана'}</td>
-                        <td>${procurement.end_date || 'Не указана'}</td>
                         <td>
-                            <span class="badge ${getStatusBadgeClass(procurement.status)}">
-                                ${procurement.status || 'Неизвестен'}
-                            </span>
+                            <span class="status-badge ${statusClass}">${statusText}</span>
                         </td>
-                        <td class="text-center action-buttons">
+                        <td>${procurement.start_date ? (procurement.start_date + (procurement.end_date ? ' — ' + procurement.end_date : '')) : ''}</td>
+                        <td>
                             <div class="btn-group btn-group-sm">
-                                <a href="${procurement.link}" target="_blank" class="btn btn-outline-primary" title="Открыть на сайте">
-                                    <i class="fas fa-external-link-alt"></i>
-                                </a>
-                                <button class="btn btn-outline-info" onclick="showDocuments('${procurement.id}')" 
-                                        title="Документы (${documentCount})">
-                                    <i class="fas fa-folder-open"></i> ${documentBadge}
+                                <button class="btn btn-outline-info" onclick="showProcurementInfo('${procurement.id}')" 
+                                        title="Полная информация">
+                                    <i class="fas fa-circle-info"></i>
                                 </button>
-                                ${documentCount > 0 ? `
+                                <button class="btn btn-outline-info" onclick="showDocuments('${procurement.id}')" 
+                                        title="Документы">
+                                    <i class="fas fa-folder-open"></i> ${docBadge}
+                                </button>
+                                ${docCount > 0 ? `
                                     <button class="btn btn-outline-success" onclick="downloadProcurementDocuments('${procurement.id}')" 
-                                            title="Скачать все документы">
+                                            title="Скачать все">
                                         <i class="fas fa-download"></i>
                                     </button>
                                 ` : ''}
@@ -668,57 +849,26 @@
                     </tr>
                 `;
             }).join('');
+
+            updatePagination();
+            updateShowingCount();
         }
 
-        // Классы для статусов
-        function getStatusBadgeClass(status) {
-            const statusClasses = {
-                'Активна': 'bg-success', 
-                'Завершена': 'bg-secondary', 
-                'Отменена': 'bg-danger',
-                'Черновик': 'bg-warning', 
-                'Опубликована': 'bg-primary', 
-                'Ожидает рассмотрения': 'bg-info',
-                'В работе': 'bg-primary',
-                'Завершена': 'bg-success'
-            };
-            return statusClasses[status] || 'bg-secondary';
-        }
-
-        // Обновление информации о фильтрах
-        function updateFilterInfo(procurements) {
-            const filterInfo = document.getElementById('filter-info');
-            let infoText = '';
+        // Класс для статуса
+        function getStatusClass(status) {
+            if (!status) return 'status-draft';
             
-            if (currentFilters.category) infoText += `Категория: ${currentFilters.category} `;
-            if (currentFilters.number) infoText += `Номер: ${currentFilters.number} `;
-            if (currentFilters.title) infoText += `Название: ${currentFilters.title} `;
-            if (currentFilters.amount) infoText += `Сумма: ${currentFilters.amount} `;
-            if (currentFilters.method) infoText += `Способ: ${currentFilters.method} `;
-            if (currentFilters.status) infoText += `Статус: ${currentFilters.status} `;
-            
-            filterInfo.textContent = infoText ? `Примененные фильтры: ${infoText}` : 'Показаны все закупки';
-        }
-
-        // Обновление статистики
-        function updateStats(procurements) {
-            document.getElementById('total-procurements').textContent = originalData.length.toLocaleString();
-            document.getElementById('filtered-procurements').textContent = procurements.length.toLocaleString();
-            
-            const totalDocuments = originalData.reduce((total, proc) => total + (proc.documents ? proc.documents.length : 0), 0);
-            const filteredDocuments = procurements.reduce((total, proc) => total + (proc.documents ? proc.documents.length : 0), 0);
-            
-            document.getElementById('total-documents').textContent = totalDocuments.toLocaleString();
-            document.getElementById('filtered-documents').textContent = filteredDocuments.toLocaleString();
-            
-            // Обновление информации в таблице
-            document.getElementById('table-count').textContent = `Найдено: ${procurements.length} закупок`;
-            document.getElementById('table-documents').textContent = `Документов: ${filteredDocuments}`;
+            const s = status.toLowerCase();
+            if (s.includes('актив') || s.includes('open')) return 'status-active';
+            if (s.includes('заверш') || s.includes('complete')) return 'status-completed';
+            if (s.includes('отмен') || s.includes('cancel')) return 'status-cancelled';
+            if (s.includes('чернов') || s.includes('draft')) return 'status-draft';
+            return 'status-draft';
         }
 
         // Пагинация
-        function updatePagination(procurements) {
-            const totalPages = Math.ceil(procurements.length / itemsPerPage);
+        function updatePagination() {
+            const totalPages = Math.ceil(filteredProcurements.length / itemsPerPage);
             const pagination = document.getElementById('pagination');
             
             if (totalPages <= 1) {
@@ -728,10 +878,10 @@
 
             let paginationHTML = '';
             
-            // Предыдущая страница
+            // Предыдущая
             paginationHTML += `
                 <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
-                    <a class="page-link" href="#" onclick="changePage(${currentPage - 1})">
+                    <a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;">
                         <i class="fas fa-chevron-left"></i>
                     </a>
                 </li>
@@ -742,7 +892,7 @@
                 if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
                     paginationHTML += `
                         <li class="page-item ${i === currentPage ? 'active' : ''}">
-                            <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+                            <a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a>
                         </li>
                     `;
                 } else if (i === currentPage - 3 || i === currentPage + 3) {
@@ -750,10 +900,10 @@
                 }
             }
 
-            // Следующая страница
+            // Следующая
             paginationHTML += `
                 <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
-                    <a class="page-link" href="#" onclick="changePage(${currentPage + 1})">
+                    <a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;">
                         <i class="fas fa-chevron-right"></i>
                     </a>
                 </li>
@@ -764,250 +914,440 @@
 
         function changePage(page) {
             currentPage = page;
-            applyFilters();
+            displayProcurementsTable();
             window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Показать полную информацию о закупке
+        function showProcurementInfo(procurementId) {
+            currentProcurementId = procurementId;
+            const modal = new bootstrap.Modal(document.getElementById('procurementInfoModal'));
+            
+            // Загружаем информацию
+            const content = document.getElementById('procurementInfoContent');
+            content.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary"></div>
+                    <p class="mt-3">Загрузка информации...</p>
+                </div>
+            `;
+            
+            fetch(`/api/procurement/${procurementId}/info`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.procurement) {
+                        const p = data.procurement;
+                        let html = `
+                            <div class="procurement-details">
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>Номер закупки:</strong>
+                                        <p>${p.number || 'Не указан'}</p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Статус:</strong>
+                                        <p><span class="badge bg-primary">${p.status || 'Неизвестно'}</span></p>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <strong>Наименование:</strong>
+                                    <p>${p.title || 'Не указано'}</p>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>Сумма:</strong>
+                                        <p>${p.amount || 'Не указана'}</p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Метод закупки:</strong>
+                                        <p>${p.method || 'Не указан'}</p>
+                                    </div>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>Организатор:</strong>
+                                        <p>${p.organizer || 'Не указан'}</p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Категория:</strong>
+                                        <p>${p.category || 'Не указана'}</p>
+                                    </div>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>Дата начала:</strong>
+                                        <p>${p.start_date || 'Не указана'}</p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Дата окончания:</strong>
+                                        <p>${p.end_date || 'Не указана'}</p>
+                                    </div>
+                                </div>
+                        `;
+
+                        if (p.description) {
+                            html += `
+                                <div class="mb-3">
+                                    <strong>Описание:</strong>
+                                    <p class="text-muted">${p.description.substring(0, 500)}${p.description.length > 500 ? '...' : ''}</p>
+                                </div>
+                            `;
+                        }
+
+                        if (p.full_details) {
+                            if (p.full_details.full_description) {
+                                html += `
+                                    <div class="mb-3">
+                                        <strong>Полное описание:</strong>
+                                        <p class="text-muted">${p.full_details.full_description.substring(0, 1000)}${p.full_details.full_description.length > 1000 ? '...' : ''}</p>
+                                    </div>
+                                `;
+                            }
+                            if (p.full_details.additional_info) {
+                                html += `
+                                    <div class="mb-3">
+                                        <strong>Дополнительная информация:</strong>
+                                        <p class="text-muted">${p.full_details.additional_info.substring(0, 500)}${p.full_details.additional_info.length > 500 ? '...' : ''}</p>
+                                    </div>
+                                `;
+                            }
+                            if (p.full_details.tables_info) {
+                                html += `
+                                    <div class="mb-3">
+                                        <strong>Таблицы информации:</strong>
+                                        <p class="text-muted"><small>${p.full_details.tables_info.substring(0, 500)}${p.full_details.tables_info.length > 500 ? '...' : ''}</small></p>
+                                    </div>
+                                `;
+                            }
+                            if (p.full_details.contact_info) {
+                                html += `
+                                    <div class="mb-3">
+                                        <strong>Контакты:</strong>
+                                        <p class="text-muted">${p.full_details.contact_info.substring(0, 500)}${p.full_details.contact_info.length > 500 ? '...' : ''}</p>
+                                    </div>
+                                `;
+                            }
+                            if (p.full_details.related_links) {
+                                html += `
+                                    <div class="mb-3">
+                                        <strong>Связанные ссылки:</strong>
+                                        <p class="text-muted"><small>${p.full_details.related_links.substring(0, 500)}${p.full_details.related_links.length > 500 ? '...' : ''}</small></p>
+                                    </div>
+                                `;
+                            }
+                        }
+
+                        html += `
+                                <div class="mt-4">
+                                    <a href="${p.link}" target="_blank" class="btn btn-primary" rel="noopener noreferrer">
+                                        <i class="fas fa-external-link-alt me-1"></i>Открыть на сайте
+                                    </a>
+                                </div>
+                            </div>
+                        `;
+                        content.innerHTML = html;
+                    } else {
+                        content.innerHTML = `
+                            <div class="alert alert-danger">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                Информация не найдена
+                            </div>
+                        `;
+                    }
+                })
+                .catch(error => {
+                    content.innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Ошибка загрузки информации: ${error.message}
+                        </div>
+                    `;
+                });
+            
+            modal.show();
         }
 
         // Показать документы
         function showDocuments(procurementId) {
             currentProcurementId = procurementId;
-            showMessage('📁 Загрузка списка документов...', 'info');
+            const modal = new bootstrap.Modal(document.getElementById('documentsModal'));
+            
+            // Загружаем документы
+            const content = document.getElementById('documentsContent');
+            content.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary"></div>
+                    <p class="mt-3">Загрузка документов...</p>
+                </div>
+            `;
             
             fetch(`/api/procurement/${procurementId}/documents`)
-                .then(response => {
-                    if (!response.ok) throw new Error('Ошибка сети');
-                    return response.json();
-                })
+                .then(response => response.json())
                 .then(data => {
-                    if (data.success) {
-                        const procurement = originalData.find(p => p.id === procurementId);
-                        const modalBody = document.getElementById('documentsModalBody');
+                    if (data.success && data.documents.length > 0) {
+                        let html = `
+                            <p class="text-muted mb-3">Найдено документов: ${data.documents.length}</p>
+                            <div class="documents-list">
+                        `;
                         
-                        if (data.documents.length === 0) {
-                            modalBody.innerHTML = `
-                                <div class="text-center py-4">
-                                    <i class="fas fa-folder-open fa-3x text-muted mb-3"></i>
-                                    <h5>${procurement.number} - ${procurement.title}</h5>
-                                    <p class="text-muted">Документы не найдены</p>
-                                    <div class="alert alert-info mt-3">
-                                        <i class="fas fa-info-circle me-2"></i>
-                                        Документы не найдены или недоступны для этой закупки.
-                                    </div>
-                                    <div class="mt-3">
-                                        <a href="${procurement.link}" target="_blank" class="btn btn-outline-primary">
-                                            <i class="fas fa-external-link-alt me-1"></i>Перейти на страницу закупки
-                                        </a>
-                                    </div>
-                                </div>
-                            `;
-                        } else {
-                            modalBody.innerHTML = `
-                                <h5 class="mb-3">${procurement.number} - ${procurement.title}</h5>
-                                <p class="text-muted mb-3">Найдено документов: ${data.documents.length}</p>
-                                <div class="documents-list">
-                                    ${data.documents.map((doc, index) => `
-                                        <div class="document-item">
-                                            <div class="d-flex justify-content-between align-items-center">
-                                                <div class="flex-grow-1">
-                                                    <i class="fas fa-${doc.icon || 'file'} me-2 file-icon-${getFileIconClass(doc.icon)}"></i>
-                                                    <strong class="me-2">${doc.name || 'Без названия'}</strong>
-                                                    ${doc.type ? `<span class="badge bg-secondary me-2">${doc.type}</span>` : ''}
-                                                    ${doc.size ? `<small class="text-muted">${doc.size}</small>` : ''}
-                                                </div>
-                                                <div class="btn-group">
-                                                    <a href="${doc.url}" target="_blank" class="btn btn-sm btn-outline-primary" title="Просмотреть">
-                                                        <i class="fas fa-eye"></i>
-                                                    </a>
-                                                    <button class="btn btn-sm btn-outline-success" 
-                                                            onclick="downloadSingleDocument('${doc.url}', '${doc.name || 'document'}')" 
-                                                            title="Скачать">
-                                                        <i class="fas fa-download"></i>
-                                                    </button>
-                                                </div>
+                        data.documents.forEach(doc => {
+                            const iconClass = getDocumentIconClass(doc.icon || 'file');
+                            const iconText = getDocumentIconText(doc.icon || 'file');
+                            
+                            html += `
+                                <div class="document-item">
+                                    <div class="d-flex align-items-center">
+                                        <div class="file-icon ${iconClass}">
+                                            <i class="fas fa-${doc.icon || 'file'}"></i>
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-1">${doc.name || 'Документ'}</h6>
+                                            <div class="d-flex align-items-center">
+                                                <span class="badge bg-light text-dark me-2">${doc.type || 'Файл'}</span>
+                                                <small class="text-muted">${doc.size || ''}</small>
                                             </div>
                                         </div>
-                                    `).join('')}
+                                    </div>
+                                    <div>
+                                        <button class="btn btn-sm btn-outline-primary" 
+                                                onclick="downloadSingleDocument('${doc.url}', '${doc.name}')">
+                                            <i class="fas fa-download"></i>
+                                        </button>
+                                    </div>
                                 </div>
                             `;
-                        }
+                        });
                         
-                        document.getElementById('downloadAllDocumentsBtn').onclick = () => downloadProcurementDocuments(procurementId);
-                        new bootstrap.Modal(document.getElementById('documentsModal')).show();
+                        html += '</div>';
+                        content.innerHTML = html;
                     } else {
-                        showError('❌ Ошибка загрузки документов: ' + data.error);
+                        content.innerHTML = `
+                            <div class="text-center py-4">
+                                <i class="fas fa-folder-open fa-3x text-muted mb-3"></i>
+                                <h5>Документы не найдены</h5>
+                                <p class="text-muted">Для этой закупки не найдено документов.</p>
+                            </div>
+                        `;
                     }
                 })
                 .catch(error => {
-                    showError('❌ Ошибка сети: ' + error.message);
+                    content.innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Ошибка загрузки документов: ${error.message}
+                        </div>
+                    `;
                 });
+            
+            // Настраиваем кнопку скачивания
+            document.getElementById('downloadAllBtn').onclick = () => 
+                downloadProcurementDocuments(procurementId);
+            
+            modal.show();
         }
 
-        // Классы иконок файлов
-        function getFileIconClass(icon) {
-            const iconMap = {
-                'file-pdf': 'pdf', 
-                'file-word': 'word', 
-                'file-excel': 'excel',
-                'file-archive': 'archive', 
-                'file-image': 'image'
+        // Показать полную информацию о закупке
+        function showProcurementInfo(procurementId) {
+            const modalEl = document.getElementById('procurementInfoModal');
+            const modal = new bootstrap.Modal(modalEl);
+            const content = document.getElementById('procurementInfoContent');
+            content.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary"></div>
+                    <p class="mt-3">Загрузка информации...</p>
+                </div>
+            `;
+
+            fetch(`/api/procurement/${procurementId}/info`)
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) {
+                        content.innerHTML = `<div class="alert alert-danger">Ошибка: ${data.error}</div>`;
+                        return;
+                    }
+
+                    const p = data.procurement;
+                    const fd = p.full_details || {};
+
+                    const html = `
+                        <div class="procurement-details">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <h5 class="mb-1">${p.title || 'Без названия'}</h5>
+                                    <small class="text-muted">Номер: ${p.number || ''} • Организатор: ${p.organizer || ''}</small>
+                                </div>
+                                <div class="text-end">
+                                    <div><strong>Дата начала:</strong> ${p.start_date || '-'}</div>
+                                    <div><strong>Дата окончания:</strong> ${p.end_date || '-'}</div>
+                                    <div class="mt-2"><a class="btn btn-sm btn-outline-primary" href="${p.link}" target="_blank" rel="noopener noreferrer">Открыть на сайте</a></div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-12 mb-2"><strong>Сумма:</strong> ${p.amount || 'Не указана'}</div>
+                                <div class="col-12 mb-2"><strong>Метод:</strong> ${p.method || '-'}</div>
+                                <div class="col-12 mb-2"><strong>Статус:</strong> ${p.status || '-'}</div>
+                            </div>
+
+                            <div class="mt-3">
+                                <h6>Описание</h6>
+                                <p>${p.description || (fd.full_description || '-')}</p>
+                            </div>
+
+                            ${fd.additional_info ? `<div class="mt-3"><h6>Доп. информация</h6><p>${fd.additional_info}</p></div>` : ''}
+                            ${fd.tables_info ? `<div class="mt-3"><h6>Табличные данные</h6><p>${fd.tables_info}</p></div>` : ''}
+                            ${fd.contact_info ? `<div class="mt-3"><h6>Контакты</h6><p>${fd.contact_info}</p></div>` : ''}
+                            ${fd.related_links ? `<div class="mt-3"><h6>Ссылки</h6><p>${fd.related_links}</p></div>` : ''}
+                        </div>
+                    `;
+
+                    content.innerHTML = html;
+                })
+                .catch(err => {
+                    content.innerHTML = `<div class="alert alert-danger">Ошибка загрузки: ${err.message}</div>`;
+                });
+
+            modal.show();
+        }
+
+        // Классы иконок документов
+        function getDocumentIconClass(icon) {
+            const map = {
+                'file-pdf': 'pdf-icon',
+                'file-word': 'word-icon',
+                'file-excel': 'excel-icon',
+                'file-archive': 'archive-icon'
             };
-            return iconMap[icon] || 'default';
+            return map[icon] || 'pdf-icon';
+        }
+
+        function getDocumentIconText(icon) {
+            const map = {
+                'file-pdf': 'PDF',
+                'file-word': 'Word',
+                'file-excel': 'Excel',
+                'file-archive': 'Архив'
+            };
+            return map[icon] || 'Файл';
         }
 
         // Скачать документы закупки
         function downloadProcurementDocuments(procurementId) {
-            showMessage('📦 Подготовка архива с документами...', 'info');
-            
-            fetch(`/download-procurement-documents/${procurementId}`)
-                .then(response => {
-                    if (response.ok) return response.blob();
-                    return response.json().then(data => { 
-                        throw new Error(data.error || 'Ошибка скачивания'); 
-                    });
-                })
-                .then(blob => {
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.style.display = 'none';
-                    a.href = url;
-                    a.download = `документы_закупки_${procurementId}.zip`;
-                    document.body.appendChild(a);
-                    a.click();
-                    window.URL.revokeObjectURL(url);
-                    document.body.removeChild(a);
-                    showMessage('✅ Документы успешно скачаны!', 'success');
-                })
-                .catch(error => {
-                    showError('❌ Ошибка при скачивании документов: ' + error.message);
-                });
+            showToast('📦 Подготовка архива...', 'info');
+            window.open(`/download-procurement-documents/${procurementId}`, '_blank');
         }
 
         // Скачать один документ
-        function downloadSingleDocument(docUrl, docName) {
-            showMessage('📥 Скачивание документа...', 'info');
-            
-            fetch(`/download-document?url=${encodeURIComponent(docUrl)}&name=${encodeURIComponent(docName)}`)
-                .then(response => {
-                    if (response.ok) return response.blob();
-                    return response.json().then(data => { 
-                        throw new Error(data.error || 'Ошибка скачивания'); 
-                    });
-                })
-                .then(blob => {
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.style.display = 'none';
-                    a.href = url;
-                    a.download = docName || 'document';
-                    document.body.appendChild(a);
-                    a.click();
-                    window.URL.revokeObjectURL(url);
-                    document.body.removeChild(a);
-                    showMessage('✅ Документ успешно скачан!', 'success');
-                })
-                .catch(error => {
-                    showError('❌ Ошибка при скачивании документа: ' + error.message);
-                });
+        function downloadSingleDocument(url, name) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = name || 'document';
+            a.target = '_blank';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('✅ Документ скачивается...', 'success');
         }
 
-        // Скачать все данные
+        // Экспорт в Excel
         function downloadAll() {
-            showMessage('📊 Подготовка полного отчета Excel...', 'info');
+            showToast('📊 Подготовка Excel файла...', 'info');
             window.location.href = '/download-all';
         }
 
-        // Обновить данные
-        function refreshData() {
-            showLoading(true);
-            showMessage('🔄 Обновление реестра закупок...', 'info');
-            document.getElementById('refreshBtn').disabled = true;
-            document.getElementById('downloadBtn').disabled = true;
-
-            fetch('/refresh')
+        // Тест авторизации
+        function testAuth() {
+            fetch('/test-auth')
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        originalData = data.procurements;
-                        updateLastUpdateTime();
-                        populateFilterOptions();
-                        applyFilters();
-                        showMessage('✅ ' + data.message, 'success');
+                        showToast(`✅ Соединение: ${data.status_code}, JSON: ${data.is_json}`, 'success');
                     } else {
-                        showError('❌ Ошибка: ' + data.error);
-                        showLoading(false);
+                        showToast('❌ Ошибка: ' + data.error, 'danger');
                     }
-                    document.getElementById('refreshBtn').disabled = false;
-                    document.getElementById('downloadBtn').disabled = false;
                 })
                 .catch(error => {
-                    showError('❌ Ошибка сети: ' + error);
-                    showLoading(false);
-                    document.getElementById('refreshBtn').disabled = false;
-                    document.getElementById('downloadBtn').disabled = false;
+                    showToast('❌ Ошибка сети: ' + error.message, 'danger');
                 });
         }
 
-        // Автообновление
-        function startAutoRefresh() {
-            if (autoRefreshEnabled) {
-                autoRefreshInterval = setInterval(() => {
-                    if (document.visibilityState === 'visible') {
-                        refreshData();
-                    }
-                }, 300000); // 5 минут
-            }
+        // Обновление статистики
+        function updateStats() {
+            document.getElementById('total-count').textContent = allProcurements.length;
+            document.getElementById('filtered-count').textContent = filteredProcurements.length;
+            document.getElementById('table-count').textContent = filteredProcurements.length;
+            
+            const totalDocs = allProcurements.reduce((sum, p) => 
+                sum + (p.documents ? p.documents.length : 0), 0);
+            document.getElementById('documents-count').textContent = totalDocs;
+            
+            // Размер кэша (примерный)
+            const size = JSON.stringify(allProcurements).length;
+            const sizeKB = (size / 1024).toFixed(1);
+            document.getElementById('cache-size').textContent = sizeKB + ' KB';
         }
 
-        function toggleAutoRefresh() {
-            autoRefreshEnabled = !autoRefreshEnabled;
-            const badge = document.getElementById('autoRefreshBadge');
-            
-            if (autoRefreshEnabled) {
-                badge.className = 'badge bg-secondary auto-refresh-badge ms-2';
-                badge.innerHTML = '<i class="fas fa-clock me-1"></i>Автообновление: ВКЛ';
-                startAutoRefresh();
-                showMessage('✅ Автообновление включено (каждые 5 минут)', 'success');
-            } else {
-                badge.className = 'badge bg-light text-dark ms-2';
-                badge.innerHTML = '<i class="fas fa-clock me-1"></i>Автообновление: ВЫКЛ';
-                clearInterval(autoRefreshInterval);
-                showMessage('⏸️ Автообновление отключено', 'warning');
-            }
+        function updateShowingCount() {
+            const startIndex = (currentPage - 1) * itemsPerPage + 1;
+            const endIndex = Math.min(currentPage * itemsPerPage, filteredProcurements.length);
+            document.getElementById('showing-count').textContent = `${startIndex}-${endIndex}`;
+            document.getElementById('total-showing').textContent = filteredProcurements.length;
+        }
+
+        function updateLastUpdate() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('ru-RU');
+            const dateStr = now.toLocaleDateString('ru-RU');
+            document.getElementById('last-update').textContent = `${dateStr} ${timeStr}`;
         }
 
         // Утилиты
-        function showLoading(show) {
-            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        function showLoading(text) {
+            const overlay = document.getElementById('loadingOverlay');
+            document.getElementById('loadingText').textContent = text || 'Загрузка...';
+            overlay.style.display = 'flex';
         }
 
-        function showMessage(text, type) {
-            const container = document.getElementById('message-container');
-            const alert = document.createElement('div');
-            alert.className = `alert alert-${type} alert-dismissible fade show`;
-            alert.innerHTML = `
-                ${text}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        function hideLoading() {
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+
+        function showToast(message, type) {
+            const container = document.getElementById('toastContainer');
+            const toastId = 'toast-' + Date.now();
+            
+            const toast = document.createElement('div');
+            toast.className = `toast show bg-${type} text-white`;
+            toast.innerHTML = `
+                <div class="toast-body">
+                    ${message}
+                    <button type="button" class="btn-close btn-close-white ms-2" onclick="document.getElementById('${toastId}').remove()"></button>
+                </div>
             `;
-            container.appendChild(alert);
+            toast.id = toastId;
+            
+            container.appendChild(toast);
+            
+            // Автоматическое удаление через 5 секунд
             setTimeout(() => {
-                if (alert.parentNode) alert.remove();
+                if (document.getElementById(toastId)) {
+                    document.getElementById(toastId).remove();
+                }
             }, 5000);
         }
 
-        function showError(text) {
-            showMessage(text, 'danger');
-        }
-
-        function debounce(func, wait) {
-            let timeout;
-            return function executedFunction(...args) {
-                const later = () => {
-                    clearTimeout(timeout);
-                    func(...args);
-                };
-                clearTimeout(timeout);
-                timeout = setTimeout(later, wait);
-            };
+        function updateProgress(percent, text) {
+            const bar = document.getElementById('progress-bar');
+            const percentEl = document.getElementById('progress-percent');
+            const textEl = document.getElementById('progress-text');
+            
+            if (bar) bar.style.width = percent + '%';
+            if (percentEl) percentEl.textContent = percent + '%';
+            if (textEl) textEl.textContent = text || 'Парсинг данных...';
         }
     </script>
 </body>

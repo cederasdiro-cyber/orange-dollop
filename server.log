@@ -1,0 +1,17 @@
+2025-12-08 10:15:17,928 - INFO - ✅ Кэш загружен: 239 записей
+✅ Используем кэш: 239 записей
+🚀 Сервер запущен: http://localhost:5001
+🔐 Проверить авторизацию: http://localhost:5001/debug-auth
+🔍 Тест документов: http://localhost:5001/test-real-documents/10404
+🔄 Обновить данные: http://localhost:5001/refresh
+ * Serving Flask app 'app'
+ * Debug mode: on
+2025-12-08 10:15:17,944 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5001
+ * Running on http://10.0.3.52:5001
+2025-12-08 10:15:17,944 - INFO - [33mPress CTRL+C to quit[0m
+2025-12-08 10:15:17,945 - INFO -  * Restarting with stat
+2025-12-08 10:15:18,205 - INFO - ✅ Кэш загружен: 239 записей
+2025-12-08 10:15:18,219 - WARNING -  * Debugger is active!
+2025-12-08 10:15:18,219 - INFO -  * Debugger PIN: 991-646-636

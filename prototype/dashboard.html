@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Прототип — Главная панель мониторинга</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    html,body,#map { height:100%; margin:0; }
+    .legend { position: absolute; left: 10px; top: 10px; z-index: 400; background: rgba(0,0,0,0.5); color: #fff; padding: 8px; border-radius:6px }
+    .tooltip-custom { background: rgba(0,0,0,0.8); color:#fff; padding:6px; border-radius:4px }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="legend">
+    <div><strong>Мониторинг МОР</strong></div>
+    <div style="margin-top:6px"><span style="display:inline-block;width:14px;height:10px;background:#32CD32;opacity:0.6;margin-right:6px;"></span> МОР</div>
+    <div><span style="display:inline-block;width:14px;height:3px;background:#bbb;margin-right:6px;"></span> Нормальные треки</div>
+    <div><span style="display:inline-block;width:18px;height:6px;background:#d62b2b;margin-right:6px;"></span> Подозрительные треки</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Инициализация карты
+    const map = L.map('map').setView([50.0, 5.0], 6);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; CartoDB DarkMatter'
+    }).addTo(map);
+
+    // Пример полигона МОР (ярко-зелёный полупрозрачный)
+    const mpaGeo = {
+      "type":"FeatureCollection","features":[{
+        "type":"Feature",
+        "properties":{"name":"Северный архипелаг"},
+        "geometry":{ "type":"Polygon","coordinates":[[[4.5,49.5],[4.5,50.5],[5.5,50.5],[5.5,49.5],[4.5,49.5]]] }
+      }]
+    };
+    const mpa = L.geoJSON(mpaGeo, {
+      style: { color: '#32CD32', fillColor:'#32CD32', fillOpacity:0.25, weight:1 }
+    }).addTo(map);
+
+    // Нормальные треки (тонкие серые линии)
+    const normalTrack = L.polyline([[49.6,4.6],[49.8,4.9],[50.2,5.1],[50.4,5.4]], {color:'#bbb', weight:2, opacity:0.9}).addTo(map);
+
+    // Подозрительные треки (толстые красные), с тултипом при наведении
+    const suspiciousTracks = [
+      {mmsi: '123456789', time: '2025-12-05 04:32', reason: 'AIS GAP: 3h 15m', coords:[[49.7,4.7],[49.8,4.95],[50.0,5.0],[50.2,5.2]]},
+      {mmsi: '987654321', time: '2025-12-06 07:10', reason: 'Pattern: loitering', coords:[[49.9,4.7],[50.05,4.9],[50.15,5.05]]}
+    ];
+
+    suspiciousTracks.forEach(track=>{
+      const poly = L.polyline(track.coords, {color:'#d62b2b', weight:6, opacity:0.85}).addTo(map);
+      poly.bindTooltip(`<div style="font-weight:700">MMSI: ${track.mmsi}</div><div style="font-size:90%">${track.time}</div><div style="font-size:90%">${track.reason}</div>`, {direction:'top', className:'tooltip-custom'});
+      // При клике откроем панель деталей (в реальном приложении)
+      poly.on('click', ()=>{ alert('Открыть панель судна: '+track.mmsi); });
+    });
+
+    // Центрирование карты на всех слоёв
+    const group = L.featureGroup([mpa, normalTrack]);
+    suspiciousTracks.forEach(t=>group.addLayer(L.polyline(t.coords)));
+    map.fitBounds(group.getBounds().pad(0.3));
+  </script>
+</body>
+</html>
